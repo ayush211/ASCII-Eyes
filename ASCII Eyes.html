@@ -1,0 +1,1060 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ASCII Eyes</title>
+<style>
+  :root {
+    --bg: #050514;
+    --panel: #0c0d21;
+    --border: #1e2140;
+    --text: #e8e6f0;
+    --muted: #8b8ea8;
+    --accent: #f0dccd;
+    --accent-dim: rgba(240, 220, 205, 0.14);
+    --danger: #e87a7a;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    min-height: 100vh;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .app {
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 20px 16px 32px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .brand {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+  }
+
+  .brand h1 {
+    font-size: 1.25rem;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    color: var(--accent);
+  }
+
+  .brand span {
+    font-size: 0.78rem;
+    color: var(--muted);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  button, .file-btn {
+    appearance: none;
+    border: 1px solid var(--border);
+    background: var(--panel);
+    color: var(--text);
+    font-size: 0.82rem;
+    font-weight: 500;
+    padding: 8px 13px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s, transform 0.08s;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+  }
+
+  button:hover, .file-btn:hover {
+    border-color: var(--accent);
+    background: var(--accent-dim);
+  }
+
+  button:active, .file-btn:active {
+    transform: translateY(1px);
+  }
+
+  button.primary, .file-btn.primary {
+    background: var(--accent);
+    color: #050514;
+    border-color: var(--accent);
+    font-weight: 600;
+  }
+
+  button.primary:hover, .file-btn.primary:hover {
+    background: #fae9dc;
+    border-color: #fae9dc;
+  }
+
+  button.active {
+    border-color: var(--accent);
+    background: var(--accent-dim);
+    color: var(--accent);
+  }
+
+  button:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  input[type="file"] {
+    display: none;
+  }
+
+  .stage-wrap {
+    position: relative;
+    background: #050514;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 280px;
+    box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45);
+    transition: border-color 0.18s;
+  }
+
+  .stage-wrap.dragover {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px rgba(240, 220, 205, 0.25), 0 18px 50px rgba(0, 0, 0, 0.45);
+  }
+
+  canvas#asciiCanvas {
+    display: block;
+    max-width: 100%;
+    height: auto;
+  }
+
+  .drop-overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(5, 5, 20, 0.85);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--accent);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.15s;
+  }
+
+  .stage-wrap.dragover .drop-overlay {
+    opacity: 1;
+  }
+
+  .status-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 0 2px;
+    font-size: 0.78rem;
+    color: var(--muted);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+
+  .status-bar .msg.error {
+    color: var(--danger);
+  }
+
+  .controls {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 16px;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 16px 20px;
+  }
+
+  .ctrl {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+
+  .ctrl-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 0.76rem;
+    color: var(--muted);
+  }
+
+  .ctrl-head label {
+    font-weight: 600;
+    color: var(--text);
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    font-size: 0.7rem;
+  }
+
+  .ctrl-head span.val {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    color: var(--accent);
+  }
+
+  input[type="range"] {
+    width: 100%;
+    accent-color: var(--accent);
+    cursor: pointer;
+  }
+
+  input[type="text"] {
+    width: 100%;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--accent);
+    border-radius: 7px;
+    padding: 6px 9px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.82rem;
+    outline: none;
+  }
+
+  input[type="text"]:focus {
+    border-color: var(--accent);
+  }
+
+  .color-row {
+    display: flex;
+    gap: 10px;
+  }
+
+  .color-chip {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 4px 8px;
+    font-size: 0.75rem;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    color: var(--muted);
+    cursor: pointer;
+  }
+
+  .color-chip input[type="color"] {
+    width: 22px;
+    height: 22px;
+    border: none;
+    background: none;
+    padding: 0;
+    cursor: pointer;
+  }
+
+  .toggles {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding-top: 6px;
+    border-top: 1px solid var(--border);
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .toggle-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    align-items: center;
+  }
+
+  .switch {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 0.8rem;
+    color: var(--text);
+    cursor: pointer;
+    user-select: none;
+  }
+
+  .switch input {
+    accent-color: var(--accent);
+    width: 15px;
+    height: 15px;
+    cursor: pointer;
+  }
+
+  .playback-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand">
+      <h1>ASCII Eyes</h1>
+      <span>ascii_eyes.html</span>
+    </div>
+    <div class="actions">
+      <label class="file-btn primary" for="videoInput">Upload Video</label>
+      <input id="videoInput" type="file" accept="video/*">
+      <button id="webcamBtn" type="button">Use Webcam</button>
+      <button id="demoBtn" type="button" class="active">Demo</button>
+    </div>
+  </header>
+
+  <div class="stage-wrap" id="dropZone">
+    <canvas id="asciiCanvas"></canvas>
+    <div class="drop-overlay">Drop a video file here</div>
+  </div>
+
+  <div class="status-bar">
+    <span id="statusMsg" class="msg">Running built-in blinking eyes demo — upload any video or drop it above.</span>
+    <span id="metaInfo">110 cols · 11px · 0 fps</span>
+  </div>
+
+  <section class="controls" aria-label="ASCII Controls">
+    <div class="ctrl">
+      <div class="ctrl-head">
+        <label for="colsInput">Columns</label>
+        <span class="val" id="colsVal">110</span>
+      </div>
+      <input id="colsInput" type="range" min="40" max="180" step="2" value="110">
+    </div>
+
+    <div class="ctrl">
+      <div class="ctrl-head">
+        <label for="fontInput">Font Size</label>
+        <span class="val" id="fontVal">11 px</span>
+      </div>
+      <input id="fontInput" type="range" min="6" max="18" step="1" value="11">
+    </div>
+
+    <div class="ctrl">
+      <div class="ctrl-head">
+        <label for="introInput">Intro Reveal</label>
+        <span class="val" id="introVal">5.0 s</span>
+      </div>
+      <input id="introInput" type="range" min="0" max="10" step="0.5" value="5.0">
+    </div>
+
+    <div class="ctrl">
+      <div class="ctrl-head">
+        <label for="rampInput">Character Ramp</label>
+        <span class="val">dark → bright</span>
+      </div>
+      <input id="rampInput" type="text" value=" .:-=+*#%@" spellcheck="false" autocomplete="off">
+    </div>
+
+    <div class="ctrl">
+      <div class="ctrl-head">
+        <label>Palette</label>
+        <span class="val">BG / INK</span>
+      </div>
+      <div class="color-row">
+        <label class="color-chip">
+          <input id="bgColor" type="color" value="#050514">
+          <span id="bgHex">#050514</span>
+        </label>
+        <label class="color-chip">
+          <input id="inkColor" type="color" value="#f0dccd">
+          <span id="inkHex">#f0dccd</span>
+        </label>
+      </div>
+    </div>
+
+    <div class="toggles">
+      <div class="toggle-group">
+        <label class="switch">
+          <input id="colorMode" type="checkbox">
+          <span>Full color ASCII</span>
+        </label>
+        <label class="switch">
+          <input id="hideBlackouts" type="checkbox" checked>
+          <span>Hide blackouts</span>
+        </label>
+        <label class="switch">
+          <input id="autoCrop" type="checkbox" checked>
+          <span>Auto-crop dark borders</span>
+        </label>
+      </div>
+
+      <div class="playback-group">
+        <button id="playPauseBtn" type="button">Pause</button>
+        <button id="replayIntroBtn" type="button">Replay Intro</button>
+        <button id="snapshotBtn" type="button">Save PNG</button>
+      </div>
+    </div>
+  </section>
+</div>
+
+<video id="srcVideo" playsinline muted loop crossorigin="anonymous" style="display:none;"></video>
+
+<script>
+(() => {
+  const FONT_FAMILY = '"Consolas", "Menlo", "DejaVu Sans Mono", ui-monospace, monospace';
+
+  // DOM elements
+  const canvas = document.getElementById('asciiCanvas');
+  const ctx = canvas.getContext('2d');
+  const dropZone = document.getElementById('dropZone');
+  const video = document.getElementById('srcVideo');
+  const videoInput = document.getElementById('videoInput');
+  const webcamBtn = document.getElementById('webcamBtn');
+  const demoBtn = document.getElementById('demoBtn');
+  const statusMsg = document.getElementById('statusMsg');
+  const metaInfo = document.getElementById('metaInfo');
+
+  const colsInput = document.getElementById('colsInput');
+  const colsVal = document.getElementById('colsVal');
+  const fontInput = document.getElementById('fontInput');
+  const fontVal = document.getElementById('fontVal');
+  const introInput = document.getElementById('introInput');
+  const introVal = document.getElementById('introVal');
+  const rampInput = document.getElementById('rampInput');
+  const bgColor = document.getElementById('bgColor');
+  const bgHex = document.getElementById('bgHex');
+  const inkColor = document.getElementById('inkColor');
+  const inkHex = document.getElementById('inkHex');
+  const colorMode = document.getElementById('colorMode');
+  const hideBlackouts = document.getElementById('hideBlackouts');
+  const autoCrop = document.getElementById('autoCrop');
+  const playPauseBtn = document.getElementById('playPauseBtn');
+  const replayIntroBtn = document.getElementById('replayIntroBtn');
+  const snapshotBtn = document.getElementById('snapshotBtn');
+
+  // Offscreen sampling canvas
+  const sampleCanvas = document.createElement('canvas');
+  const sampleCtx = sampleCanvas.getContext('2d', { willReadFrequently: true });
+
+  // App state
+  const state = {
+    mode: 'demo', // 'demo' | 'video' | 'webcam'
+    cols: 110,
+    rows: 46,
+    fontSize: 11,
+    intro: 5.0,
+    ramp: ' .:-=+*#%@',
+    bg: '#050514',
+    ink: '#f0dccd',
+    colorMode: false,
+    hideBlackouts: true,
+    autoCrop: true,
+    playing: true,
+    startTime: performance.now(),
+    cw: 7,
+    ch: 12,
+    appear: [],
+    lastGrid: null,
+    lastColors: null,
+    cropBox: null, // { x0, y0, x1, y1 } normalized 0..1
+    contrastLo: 15,
+    contrastHi: 235,
+    medianBright: 90,
+    stream: null,
+    objectUrl: null,
+    rafId: null,
+    frameCount: 0,
+    lastFpsTime: performance.now(),
+    fps: 0,
+    pausedElapsed: 0
+  };
+
+  function setStatus(text, isError = false) {
+    statusMsg.textContent = text;
+    statusMsg.className = isError ? 'msg error' : 'msg';
+  }
+
+  // Deterministic PRNG matching default_rng(7) feel
+  function seededRandom(seed) {
+    let s = seed >>> 0;
+    return () => {
+      s = (s + 0x6D2B79F5) >>> 0;
+      let t = Math.imul(s ^ (s >>> 15), 1 | s);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function rebuildAppearGrid() {
+    const rng = seededRandom(7);
+    const total = state.rows * state.cols;
+    state.appear = new Float32Array(total);
+    for (let i = 0; i < total; i++) {
+      state.appear[i] = rng();
+    }
+  }
+
+  function measureCell() {
+    ctx.font = `${state.fontSize}px ${FONT_FAMILY}`;
+    const m = ctx.measureText('M');
+    state.cw = Math.max(4, Math.ceil(m.width));
+    state.ch = Math.max(6, Math.ceil(state.fontSize * 1.15));
+  }
+
+  function updateCanvasDimensions() {
+    measureCell();
+    let aspect = 0.42; // cinematic wide eye crop default
+    if (state.mode !== 'demo' && video.videoWidth > 0 && video.videoHeight > 0) {
+      if (state.autoCrop && state.cropBox) {
+        const bw = Math.max(0.05, state.cropBox.x1 - state.cropBox.x0);
+        const bh = Math.max(0.05, state.cropBox.y1 - state.cropBox.y0);
+        aspect = (bh * video.videoHeight) / (bw * video.videoWidth);
+      } else {
+        aspect = video.videoHeight / video.videoWidth;
+      }
+    }
+    const charRatio = state.cw / state.ch;
+    state.rows = Math.max(12, Math.round(state.cols * aspect * charRatio));
+
+    canvas.width = state.cols * state.cw;
+    canvas.height = state.rows * state.ch;
+    sampleCanvas.width = state.cols;
+    sampleCanvas.height = state.rows;
+
+    rebuildAppearGrid();
+    state.lastGrid = null;
+    state.lastColors = null;
+  }
+
+  function stopStream() {
+    if (state.stream) {
+      state.stream.getTracks().forEach(t => t.stop());
+      state.stream = null;
+    }
+  }
+
+  function clearObjectUrl() {
+    if (state.objectUrl) {
+      URL.revokeObjectURL(state.objectUrl);
+      state.objectUrl = null;
+    }
+  }
+
+  function setModeButtonActive(mode) {
+    demoBtn.classList.toggle('active', mode === 'demo');
+    webcamBtn.classList.toggle('active', mode === 'webcam');
+  }
+
+  function replayIntro() {
+    state.startTime = performance.now();
+    state.pausedElapsed = 0;
+    if (!state.playing) {
+      state.playing = true;
+      playPauseBtn.textContent = 'Pause';
+      if (state.mode !== 'demo') video.play().catch(() => {});
+    }
+  }
+
+  // Sample a quick frame from the current video to compute crop box & contrast range
+  function analyzeCurrentVideo() {
+    if (video.videoWidth === 0 || video.videoHeight === 0) return;
+    const tw = 160;
+    const th = Math.max(20, Math.round((video.videoHeight / video.videoWidth) * tw));
+    const tmp = document.createElement('canvas');
+    tmp.width = tw;
+    tmp.height = th;
+    const tctx = tmp.getContext('2d', { willReadFrequently: true });
+    tctx.drawImage(video, 0, 0, tw, th);
+    const data = tctx.getImageData(0, 0, tw, th).data;
+
+    let minX = tw, minY = th, maxX = 0, maxY = 0;
+    const lumas = [];
+    for (let y = 0; y < th; y++) {
+      for (let x = 0; x < tw; x++) {
+        const i = (y * tw + x) * 4;
+        const lum = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+        lumas.push(lum);
+        if (lum > 14) {
+          if (x < minX) minX = x;
+          if (y < minY) minY = y;
+          if (x > maxX) maxX = x;
+          if (y > maxY) maxY = y;
+        }
+      }
+    }
+    if (maxX > minX + 10 && maxY > minY + 10) {
+      state.cropBox = {
+        x0: minX / tw,
+        y0: minY / th,
+        x1: (maxX + 1) / tw,
+        y1: (maxY + 1) / th
+      };
+    } else {
+      state.cropBox = { x0: 0, y0: 0, x1: 1, y1: 1 };
+    }
+
+    lumas.sort((a, b) => a - b);
+    state.medianBright = lumas[Math.floor(lumas.length * 0.5)] || 80;
+    state.contrastLo = lumas[Math.floor(lumas.length * 0.02)] || 0;
+    state.contrastHi = lumas[Math.floor(lumas.length * 0.98)] || 255;
+    if (state.contrastHi - state.contrastLo < 20) {
+      state.contrastLo = 0;
+      state.contrastHi = 255;
+    }
+  }
+
+  // Procedural blinking eyes demo (no external video needed)
+  function sampleDemoFrame(tSec) {
+    const w = state.cols;
+    const h = state.rows;
+    const n = w * h;
+    const grid = new Uint8Array(n);
+    const colors = state.colorMode ? new Array(n) : null;
+    const rampLen = Math.max(1, state.ramp.length - 1);
+
+    // Blink cycle every ~4.6 seconds
+    const cycle = tSec % 4.6;
+    let open = 1.0;
+    if (cycle > 4.15) {
+      const b = (cycle - 4.15) / 0.45;
+      open = Math.abs(Math.cos(b * Math.PI));
+    }
+    // Gentle gaze drift
+    const gazeX = Math.sin(tSec * 0.55) * 0.055;
+    const gazeY = Math.cos(tSec * 0.37) * 0.015;
+
+    for (let r = 0; r < h; r++) {
+      const ny = (r / Math.max(1, h - 1)) * 2 - 1; // -1..1
+      for (let c = 0; c < w; c++) {
+        const nx = (c / Math.max(1, w - 1)) * 2 - 1; // -1..1
+        const idx = r * w + c;
+
+        // Skin base lighting around bridge of nose and cheeks
+        const noseRidge = Math.exp(-Math.pow(nx * 5.2, 2)) * 0.34;
+        const foreheadGlow = Math.exp(-Math.pow((ny + 0.58) * 1.9, 2)) * 0.25;
+        const cheekGlow = Math.exp(-Math.pow((ny - 0.55) * 1.7, 2)) * (0.18 + 0.14 * Math.exp(-Math.pow((Math.abs(nx) - 0.5) * 2.5, 2)));
+        let lum = 0.28 + noseRidge + foreheadGlow + cheekGlow - Math.abs(nx) * 0.14 - Math.pow(ny, 2) * 0.08;
+
+        // Subtle red bindi between eyebrows
+        const bx = nx;
+        const by = (ny + 0.42) * 1.1;
+        const bindiDist = Math.hypot(bx, by);
+        let cr = 225, cg = 192, cb = 165;
+        if (bindiDist < 0.068) {
+          lum = Math.max(lum, 0.72 * (1 - bindiDist / 0.11));
+          cr = 230; cg = 48; cb = 48;
+        }
+
+        // Eyebrows
+        const browSide = Math.abs(nx);
+        const browY = -0.44 - Math.sin((browSide - 0.18) * 3.1) * 0.15;
+        const browThickness = 0.08 + 0.03 * Math.max(0, 1 - browSide * 1.2);
+        if (browSide > 0.14 && browSide < 0.88) {
+          const bd = Math.abs(ny - browY);
+          if (bd < browThickness) {
+            const k = 1 - bd / browThickness;
+            lum *= 1 - 0.86 * k * k;
+            cr = Math.round(cr * (1 - 0.65 * k));
+            cg = Math.round(cg * (1 - 0.72 * k));
+            cb = Math.round(cb * (1 - 0.76 * k));
+          }
+        }
+
+        // Left & right eyes
+        const eyeCenters = [-0.47, 0.47];
+        for (const ecx of eyeCenters) {
+          const ex = (nx - ecx) / 0.30;
+          const ey = (ny - 0.08) / 0.26;
+          if (Math.abs(ex) < 1.15 && Math.abs(ey) < 1.35) {
+            const arch = Math.max(0, 1 - ex * ex);
+            const upperLid = -arch * 0.92 * open;
+            const lowerLid = arch * 0.68 * open;
+            const inside = Math.abs(ex) < 0.98 && ey > upperLid && ey < lowerLid;
+
+            // Eyelash shadow / liner line
+            const upperDist = Math.abs(ey - upperLid);
+            const lowerDist = Math.abs(ey - lowerLid);
+            if (Math.abs(ex) < 1.06 && upperDist < 0.16) {
+              const s = 1 - upperDist / 0.16;
+              lum *= 1 - 0.93 * s;
+              cr *= 1 - 0.8 * s; cg *= 1 - 0.8 * s; cb *= 1 - 0.8 * s;
+            } else if (Math.abs(ex) < 0.98 && lowerDist < 0.09) {
+              const s = 1 - lowerDist / 0.09;
+              lum *= 1 - 0.52 * s;
+            }
+
+            if (inside) {
+              // Sclera (eye white) with soft lid shadow
+              const lidShade = Math.max(0.35, 1 - Math.max(0, -ey) * 0.35);
+              lum = 0.82 * lidShade;
+              cr = 232 * lidShade; cg = 228 * lidShade; cb = 226 * lidShade;
+
+              // Iris & pupil
+              const ix = (nx - (ecx + gazeX)) / 0.12;
+              const iy = (ny - (0.06 + gazeY)) / 0.24;
+              const idist = Math.hypot(ix, iy);
+              if (idist < 1.0) {
+                if (idist < 0.42) {
+                  lum = 0.04;
+                  cr = 18; cg = 20; cb = 28;
+                } else {
+                  const rim = idist > 0.82 ? (1 - (idist - 0.82) / 0.18) : 1.0;
+                  lum = 0.26 * rim + 0.05;
+                  cr = 72 * rim; cg = 112 * rim; cb = 148 * rim;
+                }
+                // Crisp catchlight reflection
+                const hd = Math.hypot(ix + 0.28, iy + 0.28);
+                if (hd < 0.23) {
+                  lum = 0.98;
+                  cr = 255; cg = 255; cb = 255;
+                }
+              }
+            }
+          }
+        }
+
+        // Subtle grain texture for organic ASCII feel
+        const grain = Math.sin(c * 12.9898 + r * 78.233 + Math.floor(tSec * 12) * 0.5) * 0.015;
+        lum = Math.max(0, Math.min(1, lum + grain));
+        grid[idx] = Math.round(lum * rampLen);
+
+        if (colors) {
+          const rVal = Math.max(0, Math.min(255, Math.round(cr * (0.4 + lum * 0.75))));
+          const gVal = Math.max(0, Math.min(255, Math.round(cg * (0.4 + lum * 0.75))));
+          const bVal = Math.max(0, Math.min(255, Math.round(cb * (0.4 + lum * 0.75))));
+          colors[idx] = `rgb(${rVal},${gVal},${bVal})`;
+        }
+      }
+    }
+
+    return { grid, colors };
+  }
+
+  function sampleVideoFrame() {
+    const w = state.cols;
+    const h = state.rows;
+    const n = w * h;
+    const vw = video.videoWidth;
+    const vh = video.videoHeight;
+    if (!vw || !vh) return null;
+
+    let sx = 0, sy = 0, sw = vw, sh = vh;
+    if (state.autoCrop && state.cropBox) {
+      sx = state.cropBox.x0 * vw;
+      sy = state.cropBox.y0 * vh;
+      sw = (state.cropBox.x1 - state.cropBox.x0) * vw;
+      sh = (state.cropBox.y1 - state.cropBox.y0) * vh;
+    }
+
+    sampleCtx.drawImage(video, sx, sy, sw, sh, 0, 0, w, h);
+    const data = sampleCtx.getImageData(0, 0, w, h).data;
+
+    let meanLum = 0;
+    const lumas = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      const p = i * 4;
+      const lum = 0.299 * data[p] + 0.587 * data[p + 1] + 0.114 * data[p + 2];
+      lumas[i] = lum;
+      meanLum += lum;
+    }
+    meanLum /= n;
+
+    // Hide blackouts: hold last frame during dark flashes
+    if (state.hideBlackouts && state.lastGrid && meanLum < state.medianBright * 0.4) {
+      return { grid: state.lastGrid, colors: state.lastColors };
+    }
+
+    const rampLen = Math.max(1, state.ramp.length - 1);
+    const range = Math.max(1, state.contrastHi - state.contrastLo);
+    const grid = new Uint8Array(n);
+    const colors = state.colorMode ? new Array(n) : null;
+
+    for (let i = 0; i < n; i++) {
+      const norm = Math.max(0, Math.min(1, (lumas[i] - state.contrastLo) / range));
+      grid[i] = Math.round(norm * rampLen);
+      if (colors) {
+        const p = i * 4;
+        colors[i] = `rgb(${data[p]},${data[p + 1]},${data[p + 2]})`;
+      }
+    }
+
+    state.lastGrid = grid;
+    state.lastColors = colors;
+    return { grid, colors };
+  }
+
+  function renderFrame(elapsedSec) {
+    const reveal = state.intro <= 0 ? 1.0 : Math.min(1.0, elapsedSec / state.intro);
+
+    let frame;
+    if (state.mode === 'demo') {
+      frame = sampleDemoFrame(elapsedSec);
+    } else {
+      frame = sampleVideoFrame();
+    }
+
+    ctx.fillStyle = state.bg;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    if (!frame) return;
+
+    ctx.font = `${state.fontSize}px ${FONT_FAMILY}`;
+    ctx.textBaseline = 'top';
+    const ramp = state.ramp.length ? state.ramp : ' ';
+    const cw = state.cw;
+    const ch = state.ch;
+    const cols = state.cols;
+    const rows = state.rows;
+    const grid = frame.grid;
+    const colors = frame.colors;
+
+    if (!state.colorMode) {
+      ctx.fillStyle = state.ink;
+      for (let r = 0; r < rows; r++) {
+        const rowOff = r * cols;
+        const y = r * ch;
+        for (let c = 0; c < cols; c++) {
+          const idx = rowOff + c;
+          const k = grid[idx];
+          if (k > 0 && state.appear[idx] <= reveal) {
+            ctx.fillText(ramp[k], c * cw, y);
+          }
+        }
+      }
+    } else {
+      for (let r = 0; r < rows; r++) {
+        const rowOff = r * cols;
+        const y = r * ch;
+        for (let c = 0; c < cols; c++) {
+          const idx = rowOff + c;
+          const k = grid[idx];
+          if (k > 0 && state.appear[idx] <= reveal) {
+            ctx.fillStyle = colors[idx];
+            ctx.fillText(ramp[k], c * cw, y);
+          }
+        }
+      }
+    }
+  }
+
+  function loop(now) {
+    if (state.playing) {
+      const elapsedSec = (now - state.startTime) / 1000;
+      renderFrame(elapsedSec);
+
+      state.frameCount++;
+      if (now - state.lastFpsTime >= 500) {
+        state.fps = Math.round((state.frameCount * 1000) / (now - state.lastFpsTime));
+        state.frameCount = 0;
+        state.lastFpsTime = now;
+        metaInfo.textContent = `${state.cols} cols · ${state.fontSize}px · ${state.fps} fps`;
+      }
+    }
+    state.rafId = requestAnimationFrame(loop);
+  }
+
+  function loadVideoFile(file) {
+    if (!file || !file.type.startsWith('video/')) {
+      setStatus('Please select a valid video file (e.g. MP4, WebM, MOV).', true);
+      return;
+    }
+    stopStream();
+    clearObjectUrl();
+    state.objectUrl = URL.createObjectURL(file);
+    state.mode = 'video';
+    setModeButtonActive('video');
+    video.srcObject = null;
+    video.src = state.objectUrl;
+    video.muted = true;
+    video.loop = true;
+
+    setStatus(`Loading "${file.name}"...`);
+
+    video.onloadeddata = () => {
+      analyzeCurrentVideo();
+      updateCanvasDimensions();
+      state.playing = true;
+      playPauseBtn.textContent = 'Pause';
+      replayIntro();
+      video.play().catch(() => {});
+      setStatus(`Playing "${file.name}" — tweak settings below or replay the intro.`);
+    };
+    video.onerror = () => {
+      setStatus('Could not decode this video in your browser. Try an MP4 (H.264) or WebM file.', true);
+    };
+  }
+
+  async function startWebcam() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      setStatus('Webcam access is not available in this browser.', true);
+      return;
+    }
+    try {
+      stopStream();
+      clearObjectUrl();
+      const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+      state.stream = stream;
+      state.mode = 'webcam';
+      setModeButtonActive('webcam');
+      video.src = '';
+      video.srcObject = stream;
+      video.muted = true;
+      await video.play();
+      state.cropBox = { x0: 0, y0: 0, x1: 1, y1: 1 };
+      state.contrastLo = 10;
+      state.contrastHi = 240;
+      state.medianBright = 100;
+      updateCanvasDimensions();
+      state.playing = true;
+      playPauseBtn.textContent = 'Pause';
+      replayIntro();
+      setStatus('Live webcam active. Toggle "Full color ASCII" to mirror colors.');
+    } catch (err) {
+      setStatus('Webcam permission denied or unavailable. Upload a video or use Demo mode.', true);
+    }
+  }
+
+  function startDemo() {
+    stopStream();
+    clearObjectUrl();
+    video.pause();
+    video.srcObject = null;
+    video.src = '';
+    state.mode = 'demo';
+    setModeButtonActive('demo');
+    updateCanvasDimensions();
+    state.playing = true;
+    playPauseBtn.textContent = 'Pause';
+    replayIntro();
+    setStatus('Running built-in blinking eyes demo — upload any video or drop it above.');
+  }
+
+  // Event listeners
+  videoInput.addEventListener('change', e => {
+    const file = e.target.files && e.target.files[0];
+    if (file) loadVideoFile(file);
+    videoInput.value = '';
+  });
+
+  ['dragenter', 'dragover'].forEach(ev => {
+    dropZone.addEventListener(ev, e => {
+      e.preventDefault();
+      dropZone.classList.add('dragover');
+    });
+  });
+
+  ['dragleave', 'drop'].forEach(ev => {
+    dropZone.addEventListener(ev, e => {
+      e.preventDefault();
+      dropZone.classList.remove('dragover');
+    });
+  });
+
+  dropZone.addEventListener('drop', e => {
+    const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+    if (file) loadVideoFile(file);
+  });
+
+  webcamBtn.addEventListener('click', startWebcam);
+  demoBtn.addEventListener('click', startDemo);
+
+  colsInput.addEventListener('input', () => {
+    state.cols = parseInt(colsInput.value, 10);
+    colsVal.textContent = state.cols;
+    updateCanvasDimensions();
+    if (!state.playing) renderFrame(state.pausedElapsed);
+  });
+
+  fontInput.addEventListener('input', () => {
+    state.fontSize = parseInt(fontInput.value, 10);
+    fontVal.textContent = `${state.fontSize} px`;
+    updateCanvasDimensions();
+    if (!state.playing) renderFrame(state.pausedElapsed);
+  });
+
+  introInput.addEventListener('input', () => {
+    state.intro = parseFloat(introInput.value);
+    introVal.textContent = `${state.intro.toFixed(1)} s`;
+  });
+
+  rampInput.addEventListener('input', () => {
+    state.ramp = rampInput.value.length ? rampInput.value : ' ';
+    if (!state.playing) renderFrame(state.pausedElapsed);
+  });
+
+  bgColor.addEventListener('input', () => {
+    state.bg = bgColor.value;
+    bgHex.textContent = bgColor.value;
+    dropZone.style.background = bgColor.value;
+    if (!state.playing) renderFrame(state.pausedElapsed);
+  });
+
+  inkColor.addEventListener('input', () => {
+    state.ink = inkColor.value;
+    inkHex.textContent = inkColor.value;
+    if (!state.playing) renderFrame(state.pausedElapsed);
+  });
+
+  colorMode.addEventListener('change', () => {
+    state.colorMode = colorMode.checked;
+    if (!state.playing) renderFrame(state.pausedElapsed);
+  });
+
+  hideBlackouts.addEventListener('change', () => {
+    state.hideBlackouts = hideBlackouts.checked;
+  });
+
+  autoCrop.addEventListener('change', () => {
+    state.autoCrop = autoCrop.checked;
+    updateCanvasDimensions();
+    if (!state.playing) renderFrame(state.pausedElapsed);
+  });
+
+  playPauseBtn.addEventListener('click', () => {
+    if (state.playing) {
+      state.playing = false;
+      state.pausedElapsed = (performance.now() - state.startTime) / 1000;
+      playPauseBtn.textContent = 'Play';
+      if (state.mode === 'video') video.pause();
+    } else {
+      state.playing = true;
+      state.startTime = performance.now() - state.pausedElapsed * 1000;
+      playPauseBtn.textContent = 'Pause';
+      if (state.mode === 'video') video.play().catch(() => {});
+    }
+  });
+
+  replayIntroBtn.addEventListener('click', replayIntro);
+
+  snapshotBtn.addEventListener('click', () => {
+    const link = document.createElement('a');
+    link.download = 'ascii-eyes.png';
+    link.href = canvas.toDataURL('image/png');
+    link.click();
+  });
+
+  // Boot
+  updateCanvasDimensions();
+  state.rafId = requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
